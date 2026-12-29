@@ -1,0 +1,26 @@
+{
+    "schemaVersion": 1,
+    "id": "randrop",
+    "version": "${version}",
+    "name": "RandDrop",
+    "description": "Random drops for mobs, entities and blocks.",
+    "authors": [
+        "sLaffey"
+    ],
+    "license": "MIT",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "dev.laffey.randrop.RandDrop"
+        ]
+    },
+    "mixins": [
+        "randrop.mixins.json"
+    ],
+    "depends": {
+        "fabricloader": ">=0.20.1",
+        "minecraft": ">=26.4",
+        "java": ">=25",
+        "fabric-api": ">=0.169.3"
+    }
+}
