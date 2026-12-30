@@ -124,3 +124,7 @@ RandDrop 是一个 Fabric 模组，适用于 Minecraft 26.4 及以上版本。�
 构建产物位于 `build/libs/randrop-1.0.0.jar`。
 
 实现说明见 [docs/DESIGN.md](docs/DESIGN.md)，测试方法见 [docs/TESTING.md](docs/TESTING.md)。
+
+## AI 声明
+
+本模组的调研、编码、测试和文档由 AI 辅助完成，涉及的模型为 MiniMax M4 和 DeepSeek V4.1 Flash 1214。发布前已通过自动测试，并在游戏中实际运行验证。
