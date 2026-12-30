@@ -87,7 +87,7 @@ public final class RandDropConfig {
 
     /** Rejects JSON values whose type does not match the config field, e.g. {@code "dropEnabled":"false"}. */
     private static boolean hasValidFieldTypes(JsonObject object) {
-        for (String field : new String[]{"dropEnabled"}) {
+        for (String field : new String[]{"dropEnabled", "dropCopperOnly"}) {
             JsonElement element = object.get(field);
             if (element != null && !(element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean())) {
                 return false;
@@ -244,6 +244,7 @@ public final class RandDropConfig {
     public static Data copy(Data source) {
         Data copy = new Data();
         copy.dropEnabled = source.dropEnabled;
+        copy.dropCopperOnly = source.dropCopperOnly;
         copy.dropScope = source.dropScope;
         copy.dropStyle = source.dropStyle;
         copy.dropChance = source.dropChance;
@@ -255,6 +256,7 @@ public final class RandDropConfig {
 
     private static boolean sameValues(Data left, Data right) {
         return left.dropEnabled == right.dropEnabled
+                && left.dropCopperOnly == right.dropCopperOnly
                 && Objects.equals(left.dropScope, right.dropScope)
                 && Objects.equals(left.dropStyle, right.dropStyle)
                 && Double.compare(left.dropChance, right.dropChance) == 0
@@ -266,6 +268,8 @@ public final class RandDropConfig {
     public static final class Data {
         /** Whether random drops are active. */
         public boolean dropEnabled = true;
+        /** Whether the random drop pool is restricted to vanilla copper items. */
+        public boolean dropCopperOnly = false;
         /** Drop scope id: {@code mobs}, {@code entities} or {@code entities_and_blocks}. */
         public String dropScope = DropScope.MOBS.id();
         /** Drop style id: {@code extra} or {@code replace}. */

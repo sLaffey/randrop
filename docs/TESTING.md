@@ -7,6 +7,7 @@
 - Java 25 及以上版本。
 - 项目自带 Gradle 包装脚本，不需要另外安装 Gradle。
 - 如果系统默认的 Java 版本低于 25，请先把环境变量 `JAVA_HOME` 指向 JDK 25 的安装目录。
+- 构建和测试需要联网下载依赖。
 - 不要同时运行多个 Gradle 任务或多个服务端实例。
 
 ## 构建
@@ -23,7 +24,7 @@
 ./gradlew runGameTest --console=plain
 ```
 
-- 测试代码位于 `src/gametest/java/dev/laffey/randrop/gametest/RandDropGameTests.java`，共 31 个用例。运行器会报告 32 个测试通过，多出的 1 个是游戏内置的固定用例。
+- 测试代码位于 `src/gametest/java/dev/laffey/randrop/gametest/RandDropGameTests.java`，共 36 个用例。运行器会报告 37 个测试通过，多出的 1 个是游戏内置的固定用例。
 - 测试在无头的服务端环境中运行，测试世界保持原版地形。
 - 修改配置或游戏规则的用例在结束时恢复原值。
 
@@ -31,7 +32,12 @@
 | --- | --- | --- |
 | 配置 | `config_defaults` | 全部配置项的默认值 |
 | 配置 | `config_sanitize_falls_back_for_invalid_values_and_cleans_lists` | 非法取值回退、越界限制、名单清洗 |
-| 物品池 | `drop_pool_excludes_air_blacklist_whitelist_and_unresolvable` | 排除空气、黑名单、白名单、无法识别的条目、空池 |
+| 铜物品开关 | `copper_only_pool_contains_only_listed_copper_items` | 打开后只从清单里的 140 种原版铜物品中抽取，不含空气和其他物品 |
+| 铜物品开关 | `copper_only_pool_ignores_whitelist_and_blacklist` | 打开后白名单和黑名单不生效 |
+| 铜物品开关 | `copper_only_disabled_keeps_default_pool` | 关闭时与默认行为一致 |
+| 铜物品开关 | `copper_only_toggle_takes_effect_immediately` | 切换开关后立即生效 |
+| 铜物品开关 | `copper_only_mob_death_extra_drops_only_copper_and_keeps_vanilla` | 生物死亡时随机掉落只有铜物品，原版掉落物保留 |
+| 物品范围 | `drop_pool_excludes_air_blacklist_whitelist_and_unresolvable` | 排除空气、黑名单、白名单、无法识别的条目、空范围 |
 | 概率 | `drop_chance_boundaries_and_fixed_seed_sampling` | 概率边界与固定种子抽样 |
 | 生物死亡 | `mob_death_extra_keeps_vanilla_and_adds_random`、`mob_death_extra_zero_chance_adds_nothing` | 额外方式下保留原版掉落物，并按概率追加随机物品 |
 | 生物死亡 | `mob_death_replace_removes_vanilla_and_drops_random`、`mob_death_replace_keeps_experience` | 替换方式下取消原版掉落物，经验照常掉落 |
@@ -69,11 +75,20 @@
 9. 执行 `/randrop set dropEnabled false`，确认任何来源都不再掉落。
 10. 执行 `/randrop reload`，确认提示重新加载成功。
 
+接着验证只掉落铜物品：
+
+11. 执行 `/randrop set dropChance 1`、`/randrop set dropStyle extra`、`/randrop set dropScope mobs`。
+12. 执行 `/randrop set dropCopperOnly true` 后击杀生物，确认随机掉落只有铜物品，原版掉落物仍然存在。
+13. 保持开关打开，执行 `/randrop set dropCount 5` 后击杀生物，确认出现的 5 个随机物品全部是铜物品。
+14. 保持开关打开，再次确认不会出现基岩，白名单此时不生效。
+15. 执行 `/randrop set dropCopperOnly false` 后击杀生物，确认随机掉落恢复为原来的范围。
+
 验证结束后请把配置改回默认值。名单只能通过编辑 `config/randrop.json` 清空，把数组改成 `[]` 后再执行 `/randrop reload`。
 
 ## 常见问题
 
 - **构建提示 Java 版本不支持**：请安装 JDK 25，并通过 `JAVA_HOME` 指定。
+- **构建或测试卡在下载依赖**：请检查网络是否可以访问依赖下载源。
 - **日志中出现注入失败**：请确认 Minecraft、Fabric Loader 与 Fabric API 的版本满足环境要求。
 - **配置文件损坏**：模组会把它备份为 `config/randrop.json.broken`，在日志和重载命令中给出提示，并继续使用当前生效的配置。
 - **日志位置**：自动测试的日志直接输出到终端；手动运行服务端时，日志位于 `run/logs/latest.log`。

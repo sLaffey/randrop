@@ -43,6 +43,7 @@ public final class RandDropCommand {
                         .executes(RandDropCommand::reload))
                 .then(Commands.literal("set")
                         .then(boolKey("dropEnabled", (config, value) -> config.dropEnabled = value))
+                        .then(boolKey("dropCopperOnly", (config, value) -> config.dropCopperOnly = value))
                         .then(stringKey("dropScope", (config, value) -> config.dropScope = value))
                         .then(stringKey("dropStyle", (config, value) -> config.dropStyle = value))
                         .then(doubleKey("dropChance", (config, value) -> config.dropChance = value))
@@ -126,6 +127,7 @@ public final class RandDropCommand {
         RandDropConfig.Data config = RandDropConfig.get();
         return switch (key) {
             case "dropEnabled" -> config.dropEnabled;
+            case "dropCopperOnly" -> config.dropCopperOnly;
             default -> false;
         };
     }
@@ -161,10 +163,10 @@ public final class RandDropCommand {
     private static int status(CommandContext<CommandSourceStack> context) {
         RandDropConfig.Data config = RandDropConfig.get();
         String message = String.format(Locale.ROOT,
-                "randrop 状态: dropEnabled=%s | dropScope=%s | dropStyle=%s | dropChance=%s"
-                        + " | dropCount=%d | dropBlacklist=[%s] | dropWhitelist=[%s]",
-                config.dropEnabled, config.dropScope, config.dropStyle, config.dropChance,
-                config.dropCount, String.join(",", config.dropBlacklist),
+                "randrop 状态: dropEnabled=%s | dropCopperOnly=%s | dropScope=%s | dropStyle=%s"
+                        + " | dropChance=%s | dropCount=%d | dropBlacklist=[%s] | dropWhitelist=[%s]",
+                config.dropEnabled, config.dropCopperOnly, config.dropScope, config.dropStyle,
+                config.dropChance, config.dropCount, String.join(",", config.dropBlacklist),
                 String.join(",", config.dropWhitelist));
         context.getSource().sendSuccess(() -> Component.literal(message), false);
         return 1;

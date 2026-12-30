@@ -1,5 +1,6 @@
 package dev.laffey.randrop.gametest;
 
+import dev.laffey.randrop.CopperItems;
 import dev.laffey.randrop.DropScope;
 import dev.laffey.randrop.DropStyle;
 import dev.laffey.randrop.RandomDrop;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
 
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -41,6 +43,7 @@ public class RandDropGameTests {
     public void config_defaults(GameTestHelper helper) {
         RandDropConfig.Data config = new RandDropConfig.Data();
         helper.assertTrue(config.dropEnabled, "dropEnabled 默认值应为 true");
+        helper.assertFalse(config.dropCopperOnly, "dropCopperOnly 默认值应为 false");
         helper.assertTrue("mobs".equals(config.dropScope), "dropScope 默认值应为 mobs");
         helper.assertTrue("extra".equals(config.dropStyle), "dropStyle 默认值应为 extra");
         helper.assertTrue(config.dropChance == 0.5D, "dropChance 默认值应为 0.5");
@@ -153,6 +156,85 @@ public class RandDropGameTests {
                 "空物品池抽取应返回 null");
         helper.assertTrue(RandomDrop.pickItem(List.of(Items.BEDROCK), RandomSource.create(1L)) == Items.BEDROCK,
                 "单元素物品池应抽出该元素");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void copper_only_pool_contains_only_listed_copper_items(GameTestHelper helper) {
+        RandDropConfig.Data config = new RandDropConfig.Data();
+        config.dropCopperOnly = true;
+        List<Item> pool = RandomDrop.buildPool(config);
+        helper.assertValueEqual(CopperItems.ids().length, 140, "铜物品清单应有 140 个条目");
+        helper.assertValueEqual(pool.size(), 140, "开启 dropCopperOnly 时物品池应恰好包含 140 个铜物品");
+        helper.assertValueEqual(new HashSet<>(pool).size(), pool.size(), "铜物品池不应包含重复物品");
+        helper.assertTrue(pool.contains(Items.COPPER_INGOT), "物品池应包含铜锭");
+        helper.assertTrue(pool.contains(Items.COPPER_BLOCK.weathering().unaffected()), "物品池应包含铜块");
+        helper.assertTrue(pool.contains(Items.COPPER_BLOCK.waxed().oxidized()), "物品池应包含涂蜡的氧化铜块");
+        helper.assertTrue(pool.contains(Items.LIGHTNING_ROD.weathering().unaffected()), "物品池应包含避雷针");
+        helper.assertTrue(pool.contains(Items.LIGHTNING_ROD.waxed().weathered()), "物品池应包含涂蜡的锈蚀避雷针");
+        helper.assertFalse(pool.contains(Items.AIR), "物品池不应包含空气");
+        helper.assertFalse(pool.contains(Items.BEDROCK), "物品池不应包含基岩");
+        helper.assertFalse(pool.contains(Items.DIRT), "物品池不应包含泥土");
+        helper.assertFalse(pool.contains(Items.BRUSH), "物品池不应包含刷子");
+        helper.assertFalse(pool.contains(Items.SPYGLASS), "物品池不应包含望远镜");
+        for (Item item : pool) {
+            String id = BuiltInRegistries.ITEM.getKey(item).toString();
+            helper.assertTrue(id.startsWith("minecraft:"), "铜物品池只应包含原版物品，实际包含 " + id);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void copper_only_pool_ignores_whitelist_and_blacklist(GameTestHelper helper) {
+        RandDropConfig.Data config = new RandDropConfig.Data();
+        config.dropCopperOnly = true;
+        config.dropWhitelist = new String[]{"minecraft:bedrock"};
+        config.dropBlacklist = new String[]{"minecraft:copper_ingot"};
+        List<Item> pool = RandomDrop.buildPool(config);
+        helper.assertValueEqual(pool.size(), 140, "开启 dropCopperOnly 时白名单和黑名单不应影响物品池");
+        helper.assertTrue(pool.contains(Items.COPPER_INGOT), "黑名单中的铜锭仍应留在铜物品池中");
+        helper.assertFalse(pool.contains(Items.BEDROCK), "白名单中的基岩不应进入铜物品池");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void copper_only_disabled_keeps_default_pool(GameTestHelper helper) {
+        RandDropConfig.Data config = new RandDropConfig.Data();
+        config.dropCopperOnly = false;
+        List<Item> pool = RandomDrop.buildPool(config);
+        List<Item> defaultPool = RandomDrop.buildPool(new RandDropConfig.Data());
+        helper.assertValueEqual(pool.size(), defaultPool.size(), "关闭 dropCopperOnly 时物品池应与默认物品池大小一致");
+        helper.assertTrue(pool.containsAll(defaultPool) && defaultPool.containsAll(pool),
+                "关闭 dropCopperOnly 时物品池应与默认物品池一致");
+        helper.assertTrue(pool.contains(Items.BEDROCK) && pool.contains(Items.DIRT)
+                && pool.contains(Items.COPPER_INGOT), "关闭 dropCopperOnly 时物品池应包含非铜物品和铜物品");
+        helper.assertFalse(pool.contains(Items.AIR), "关闭 dropCopperOnly 时物品池仍不应包含空气");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void copper_only_toggle_takes_effect_immediately(GameTestHelper helper) {
+        RandDropConfig.Data previous = RandDropConfig.get();
+        try {
+            RandDropConfig.update(config -> {
+                config.dropEnabled = true;
+                config.dropCopperOnly = false;
+                config.dropBlacklist = new String[0];
+                config.dropWhitelist = new String[0];
+            });
+            helper.assertTrue(RandomDrop.currentPool().contains(Items.BEDROCK),
+                    "关闭 dropCopperOnly 时缓存物品池应包含非铜物品");
+            RandDropConfig.update(config -> config.dropCopperOnly = true);
+            List<Item> copperPool = RandomDrop.currentPool();
+            helper.assertValueEqual(copperPool.size(), 140, "切换到 dropCopperOnly 后缓存物品池应立即变为铜物品池");
+            helper.assertTrue(copperPool.contains(Items.COPPER_INGOT) && !copperPool.contains(Items.BEDROCK),
+                    "切换后的缓存物品池应只包含铜物品");
+            RandDropConfig.update(config -> config.dropCopperOnly = false);
+            helper.assertTrue(RandomDrop.currentPool().contains(Items.BEDROCK),
+                    "再次关闭 dropCopperOnly 后缓存物品池应恢复默认物品池");
+        } finally {
+            restoreConfig(previous);
+        }
         helper.succeed();
     }
 
@@ -301,6 +383,44 @@ public class RandDropGameTests {
                 }
             }
             helper.assertValueEqual(bedrockEntities, 3, "dropCount=3 时应生成 3 个随机物品实体");
+        } finally {
+            restoreConfig(previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void copper_only_mob_death_extra_drops_only_copper_and_keeps_vanilla(GameTestHelper helper) {
+        RandDropConfig.Data previous = RandDropConfig.get();
+        try {
+            RandDropConfig.update(config -> {
+                config.dropEnabled = true;
+                config.dropCopperOnly = true;
+                config.dropScope = "mobs";
+                config.dropStyle = "extra";
+                config.dropChance = 1.0D;
+                config.dropCount = 3;
+                config.dropBlacklist = new String[]{"minecraft:copper_ingot"};
+                config.dropWhitelist = new String[]{"minecraft:bedrock"};
+            });
+            List<Item> copperPool = CopperItems.items();
+            Mob chicken = spawnNoGravityChicken(helper, CENTER);
+            helper.kill(chicken);
+            helper.assertItemEntityPresent(Items.CHICKEN, CENTER, 2.5D);
+            int generated = 0;
+            for (ItemEntity itemEntity : helper.getEntities(EntityTypes.ITEM, CENTER, 2.5D)) {
+                ItemStack stack = itemEntity.getItem();
+                if (itemEntity.entityTags().contains(RandomDrop.GENERATED_TAG)) {
+                    generated++;
+                    helper.assertTrue(copperPool.contains(stack.getItem()),
+                            "随机掉落应只包含铜物品，实际为 " + BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                    helper.assertValueEqual(stack.getCount(), 1, "每个随机掉落物实体应只包含 1 个物品");
+                } else {
+                    helper.assertTrue(stack.is(Items.CHICKEN) || stack.is(Items.FEATHER),
+                            "非随机掉落实体应仍是原版掉落，实际为 " + BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                }
+            }
+            helper.assertValueEqual(generated, 3, "概率为 1 且 dropCount=3 时应生成 3 个随机物品实体");
         } finally {
             restoreConfig(previous);
         }
@@ -702,6 +822,7 @@ public class RandDropGameTests {
             String whitelistItem) {
         RandDropConfig.update(config -> {
             config.dropEnabled = enabled;
+            config.dropCopperOnly = false;
             config.dropScope = scope;
             config.dropStyle = style;
             config.dropChance = chance;
@@ -714,6 +835,7 @@ public class RandDropGameTests {
     private static void restoreConfig(RandDropConfig.Data previous) {
         RandDropConfig.update(config -> {
             config.dropEnabled = previous.dropEnabled;
+            config.dropCopperOnly = previous.dropCopperOnly;
             config.dropScope = previous.dropScope;
             config.dropStyle = previous.dropStyle;
             config.dropChance = previous.dropChance;

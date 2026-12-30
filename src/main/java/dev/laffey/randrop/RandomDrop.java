@@ -39,7 +39,7 @@ public final class RandomDrop {
     public static final String GENERATED_TAG = "randrop_generated";
     public static final String SUPPRESSED_TAG = "randrop_drop_suppressed";
 
-    private static volatile PoolCache cache = new PoolCache(null, new String[0], new String[0], List.of());
+    private static volatile PoolCache cache = new PoolCache(null, new String[0], new String[0], false, List.of());
 
     private RandomDrop() {
     }
@@ -68,11 +68,16 @@ public final class RandomDrop {
     }
 
     /**
-     * Builds the drop pool from a config snapshot: every registered item except
-     * air, restricted to resolvable whitelist entries whenever the whitelist is
+     * Builds the drop pool from a config snapshot: when {@code dropCopperOnly}
+     * is enabled the fixed vanilla copper list is returned and the whitelist
+     * and blacklist are ignored; otherwise every registered item except air,
+     * restricted to resolvable whitelist entries whenever the whitelist is
      * non-empty, then filtered by the blacklist.
      */
     public static List<Item> buildPool(RandDropConfig.Data config) {
+        if (config.dropCopperOnly) {
+            return CopperItems.items();
+        }
         boolean whitelistActive = config.dropWhitelist != null && config.dropWhitelist.length > 0;
         Set<Item> whitelist = resolveItems(config.dropWhitelist);
         Set<Item> blacklist = resolveItems(config.dropBlacklist);
@@ -118,11 +123,12 @@ public final class RandomDrop {
         RandDropConfig.Data config = RandDropConfig.get();
         PoolCache cached = cache;
         if (cached.config() != config
+                || cached.copperOnly() != config.dropCopperOnly
                 || !Arrays.equals(cached.blacklist(), config.dropBlacklist)
                 || !Arrays.equals(cached.whitelist(), config.dropWhitelist)) {
             String[] blacklist = config.dropBlacklist == null ? new String[0] : config.dropBlacklist.clone();
             String[] whitelist = config.dropWhitelist == null ? new String[0] : config.dropWhitelist.clone();
-            cached = new PoolCache(config, blacklist, whitelist, buildPool(config));
+            cached = new PoolCache(config, blacklist, whitelist, config.dropCopperOnly, buildPool(config));
             cache = cached;
         }
         return cached.items();
@@ -345,6 +351,6 @@ public final class RandomDrop {
     }
 
     private record PoolCache(RandDropConfig.Data config, String[] blacklist, String[] whitelist,
-            List<Item> items) {
+            boolean copperOnly, List<Item> items) {
     }
 }
